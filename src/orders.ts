@@ -15,6 +15,7 @@ import {
 	type Plan,
 } from "./plan.js";
 
+const Cost = Decimal.clone({ precision: 60 });
 function reserve(
 	db: DatabaseSync,
 	plan: Plan,
@@ -32,10 +33,7 @@ function reserve(
 		const cost = (key: string, value: string) =>
 			rows
 				.filter((r) => r[key] === value)
-				.reduce(
-					(sum, r) => sum.plus(String(r.cost)),
-					new Decimal(plan.notional),
-				);
+				.reduce((sum, r) => sum.plus(String(r.cost)), new Cost(plan.notional));
 		if (cost("session", session).gt(caps.session))
 			throw new InputError("Session cap exceeded");
 		if (cost("day", day).gt(caps.daily))

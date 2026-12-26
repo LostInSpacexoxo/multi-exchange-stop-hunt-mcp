@@ -115,3 +115,29 @@ test("a gapped peer cannot establish isolation, and duplicate jobs count once", 
 	assert.equal(result.sweeps[0].coverage, 1);
 	assert.equal(result.sweeps[0].scope, "unconfirmed");
 });
+test("the excursion threshold is inclusive, the wick threshold is strict", () => {
+	const exact = { ...signal, high: 100.05, open: 99.45 };
+	assert.equal(
+		detect([...bars, exact], { ...params, minExcursionBps: 5 }).length,
+		1,
+	);
+	assert.equal(
+		detect([...bars, signal], { ...params, minWickRatio: 5 }).length,
+		0,
+	);
+});
+test("inspection includes closer swing clusters inside the window extremes", () => {
+	const market = {
+		bars: [105, 99, 102, 100, 102.01, 99].map((high) => ({ ...bars[0], high })),
+		asks: [
+			[100, 2],
+			[103, 3],
+		],
+		bids: [[99, 1]],
+	};
+	const zones = inspect(market, 6, 10);
+	assert.equal(zones.high.price, 105);
+	assert.equal(zones.swingHighs.length, 1);
+	assert.equal(zones.swingHighs[0].touches, 2);
+	assert.equal(zones.swingHighs[0].depth, 3);
+});

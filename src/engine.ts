@@ -1,3 +1,4 @@
+import { Decimal } from "decimal.js";
 import {
 	type Bar,
 	type Market,
@@ -52,11 +53,16 @@ export function detect(bars: Bar[], settings: Settings, interval?: number) {
 			const sign = upper ? 1 : -1;
 			const entry = range[direction],
 				stop = b[direction];
-			const excursion = (sign * (stop - entry) * 10000) / entry;
-			const wick = upper
-				? b.high - Math.max(b.close, b.open)
-				: Math.min(b.close, b.open) - b.low;
-			const ratio = wick / Math.abs(b.open - b.close);
+			const excursion = new Decimal(stop)
+				.minus(entry)
+				.times(sign * 10000)
+				.div(entry)
+				.toNumber();
+			const body = new Decimal(b.open).minus(b.close).abs();
+			const edge = upper
+				? Math.max(b.close, b.open)
+				: Math.min(b.close, b.open);
+			const ratio = new Decimal(stop).minus(edge).abs().div(body).toNumber();
 			if (excursion < minExcursionBps || !(ratio > minWickRatio)) continue;
 			const reclaim = (sign * (entry - b.close) * 10000) / entry;
 			const severity = Math.round(
@@ -91,11 +97,16 @@ export function inspect(
 ) {
 	if (bars.length < lookback) throw new InputError("Insufficient candles");
 	const window = bars.slice(-lookback);
-	function zone(side: "high" | "low") {
-		const price = extremes(window)[side];
-		const touches = window.filter(
-			(b) => Math.abs(b[side] - price) * 10000 <= price * clusterBps,
-		).length;
+	type Side = "high" | "low";
+	function near(value: number, price: number) {
+		return new Decimal(value)
+			.minus(price)
+			.abs()
+			.times(10000)
+			.lte(new Decimal(price).times(clusterBps));
+	}
+	function zone(side: Side, price = extremes(window)[side]) {
+		const touches = window.filter((b) => near(b[side], price)).length;
 		const depth = (side === "high" ? asks : bids).reduce(
 			(sum, [p, q]) =>
 				sum + ((side === "high" ? p >= price : p <= price) ? q : 0),
@@ -103,7 +114,29 @@ export function inspect(
 		);
 		return { price, touches, clustered: touches >= 2, depth };
 	}
+	function swings(side: Side) {
+		const sign = side === "high" ? 1 : -1;
+		const top = side === "high" ? asks[0][0] : bids[0][0];
+		const pivots = window
+			.slice(1, -1)
+			.filter(
+				(b, i) =>
+					(b[side] - top) * sign >= 0 &&
+					(b[side] - window[i][side]) * sign > 0 &&
+					(b[side] - window[i + 2][side]) * sign >= 0,
+			)
+			.map((b) => b[side])
+			.sort((a, b) => sign * (a - b));
+		const prices: number[] = [];
+		for (const price of pivots) {
+			if (!prices.some((p) => near(price, p))) prices.push(price);
+			if (prices.length === 3) break;
+		}
+		return prices.map((price) => zone(side, price));
+	}
 	return {
+		swingHighs: swings("high"),
+		swingLows: swings("low"),
 		high: zone("high"),
 		low: zone("low"),
 		bid: bids[0][0],
