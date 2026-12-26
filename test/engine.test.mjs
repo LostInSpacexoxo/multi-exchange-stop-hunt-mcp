@@ -102,3 +102,16 @@ test("CSV quotes fields and escapes spreadsheet formulas", () => {
 	for (const prefix of ["=", "+", "-", "@", "\t", "\r", "\n", "  ="])
 		assert.ok(toCSV([{ x: `${prefix}a,"b` }]).includes(`"'${prefix}a,""b"`));
 });
+test("a gapped peer cannot establish isolation, and duplicate jobs count once", async () => {
+	const result = await analyze(
+		{ exchanges: ["binance", "bybit", "binance"] },
+		async (...args) => {
+			const m = await fixture(...args);
+			if (args[0] === "bybit") m.bars.splice(-2, 1);
+			return m;
+		},
+	);
+	assert.equal(result.sweeps.length, 1);
+	assert.equal(result.sweeps[0].coverage, 1);
+	assert.equal(result.sweeps[0].scope, "unconfirmed");
+});

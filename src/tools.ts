@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { analyze, fixture, inspect } from "./engine.js";
+import { analyze, compareWicks, fixture, inspect } from "./engine.js";
 import { InputError, capabilities, inspectInput, scanInput } from "./model.js";
 import { readMarket } from "./markets.js";
 import { createExecutor, type Options } from "./orders.js";
@@ -76,7 +76,16 @@ export function createTools(options: Options = {}) {
 				return { exchanges: capabilities };
 			case "scan_stop_hunts":
 			case "compare_venue_wicks": {
-				const result = await analyze(scanInput.parse(args), read);
+				const { comparable, ...result } = await analyze(
+					scanInput.parse(args),
+					read,
+				);
+				if (name === "compare_venue_wicks")
+					return {
+						fixture: !!options.fixture,
+						...result,
+						comparisons: compareWicks(comparable),
+					};
 				return { fixture: !!options.fixture, ...result };
 			}
 			case "inspect_liquidity_levels": {

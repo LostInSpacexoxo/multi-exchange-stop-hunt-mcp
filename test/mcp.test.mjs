@@ -50,6 +50,15 @@ for (const mode of ["stdio", "http"]) {
 				);
 				const data = await call("scan_stop_hunts");
 				assert.ok(data.fixture);
+				const comparison = await call("compare_venue_wicks", {
+					exchanges: ["binance", "htx"],
+					recent: 1,
+				});
+				assert.equal(
+					comparison.comparisons[0].longestUpper.exchange,
+					"binance",
+				);
+				assert.equal(comparison.comparisons[0].coverage, 2);
 				assert.equal(data.sweeps[0].confirmations, 9);
 				assert.equal(
 					(await call("compare_venue_wicks", { exchanges: ["binance", "htx"] }))

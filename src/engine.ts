@@ -21,6 +21,12 @@ function extremes(bars: Bar[]) {
 	};
 }
 
+function contiguous(window: Bar[], end: number, interval: number) {
+	return window.every(
+		(b, i) => b.time === end - (window.length - i) * interval,
+	);
+}
+
 export function detect(bars: Bar[], settings: Settings, interval?: number) {
 	const { lookback, recent, minVolumeZ, minExcursionBps, minWickRatio } =
 		settings;
@@ -28,11 +34,7 @@ export function detect(bars: Bar[], settings: Settings, interval?: number) {
 	for (let i = Math.max(lookback, bars.length - recent); i < bars.length; i++) {
 		const window = bars.slice(i - lookback, i);
 		const b = bars[i];
-		if (
-			interval &&
-			window.some((bar, j) => bar.time !== b.time - (lookback - j) * interval)
-		)
-			continue;
+		if (interval && !contiguous(window, b.time, interval)) continue;
 		const range = extremes(window);
 		if (b.close <= range.low || b.close >= range.high) continue;
 		const mean = window.reduce((s, x) => s + x.volume, 0) / lookback;
@@ -129,11 +131,31 @@ export async function analyze(input: Scan = {}, read: Reader = readMarket) {
 			const bars = market.bars;
 			if (bars.length < settings.lookback + settings.recent) throw Error();
 			const last = bars.at(-1) as Bar;
+			const comparable = bars.slice(-settings.recent).flatMap((b, i) => {
+				const start = bars.length - settings.recent + i - settings.lookback;
+				const window = bars.slice(start, start + settings.lookback);
+				if (!contiguous(window, b.time, duration)) return [];
+				return [
+					{
+						...job,
+						time: b.time,
+						high: b.high,
+						low: b.low,
+						upperBps: round(
+							((b.high - Math.max(b.open, b.close)) * 10000) / b.close,
+						),
+						lowerBps: round(
+							((Math.min(b.open, b.close) - b.low) * 10000) / b.close,
+						),
+					},
+				];
+			});
 			const hits = detect(bars, settings, duration).map((hit) => ({
 				...job,
 				...hit,
 			}));
 			return {
+				comparable,
 				summary: {
 					...job,
 					product: product(exchange, symbol),
@@ -158,6 +180,7 @@ export async function analyze(input: Scan = {}, read: Reader = readMarket) {
 	const markets = results.flatMap((r) => (r.summary ? [r.summary] : []));
 	const errors = results.flatMap((r) => (r.error ? [r.error] : []));
 	const hits = results.flatMap((r) => r.hits ?? []);
+	const comparable = results.flatMap((r) => r.comparable ?? []);
 	const sweeps = hits.map((hit) => {
 		const confirmations = hits.filter(
 			(h) =>
@@ -166,12 +189,11 @@ export async function analyze(input: Scan = {}, read: Reader = readMarket) {
 				h.direction === hit.direction &&
 				h.time === hit.time,
 		).length;
-		const coverage = markets.filter(
+		const coverage = comparable.filter(
 			(m) =>
 				m.symbol === hit.symbol &&
 				m.timeframe === hit.timeframe &&
-				m.time >= hit.time &&
-				m.time - hit.time < settings.recent * minutes[m.timeframe] * 60000,
+				m.time === hit.time,
 		).length;
 		return {
 			...hit,
@@ -185,7 +207,32 @@ export async function analyze(input: Scan = {}, read: Reader = readMarket) {
 						: "unconfirmed",
 		};
 	});
-	return { markets, sweeps, errors };
+	return { markets, sweeps, errors, comparable };
+}
+
+export function compareWicks(
+	bars: Awaited<ReturnType<typeof analyze>>["comparable"],
+) {
+	const groups = new Map<string, typeof bars>();
+	for (const b of bars) {
+		const key = JSON.stringify([b.symbol, b.timeframe, b.time]);
+		const group = groups.get(key) ?? [];
+		group.push(b);
+		groups.set(key, group);
+	}
+	return Array.from(groups.values(), (rows) => {
+		const { symbol, timeframe, time } = rows[0];
+		const upper = rows.reduce((a, b) => (a.upperBps > b.upperBps ? a : b));
+		const lower = rows.reduce((a, b) => (a.lowerBps > b.lowerBps ? a : b));
+		return {
+			symbol,
+			timeframe,
+			time,
+			coverage: rows.length,
+			longestUpper: { exchange: upper.exchange, bps: upper.upperBps },
+			longestLower: { exchange: lower.exchange, bps: lower.lowerBps },
+		};
+	});
 }
 
 export const fixture: Reader = async (exchange, _symbol, frame) => {
