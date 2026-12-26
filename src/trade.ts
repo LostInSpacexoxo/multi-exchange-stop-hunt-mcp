@@ -18,7 +18,7 @@ function numeric(id: string) {
 }
 interface Broker {
 	place(p: Plan): Promise<unknown>;
-	cancel(id: string): Promise<boolean>;
+	cancel(id: string): Promise<boolean | "closed">;
 }
 export function broker(exchange: Venue, base: string): Broker {
 	function env(name: string) {
@@ -47,9 +47,18 @@ export function broker(exchange: Venue, base: string): Broker {
 							price: p.entry,
 						})
 					).id,
-				cancel: async (id) =>
-					(await c.cancelSpotOrder({ currency_pair: symbol, order_id: id }))
-						.id === id,
+				cancel: async (id) => {
+					const r = await c.cancelSpotOrder({
+						currency_pair: symbol,
+						order_id: id,
+					});
+					return (
+						r.id === id &&
+						(r.status === "cancelled" || r.status === "closed"
+							? "closed"
+							: true)
+					);
+				},
 			};
 		}
 		case "kucoin": {
@@ -118,7 +127,11 @@ export function broker(exchange: Venue, base: string): Broker {
 					const r = await c.cancelOrders({
 						cancels: [{ a: symbol, o: numeric(id) }],
 					});
-					return r.status === "ok" && r.response.data.statuses[0] === "success";
+					return (
+						r.status === "ok" &&
+						r.response.data.statuses[0] === "success" &&
+						"closed"
+					);
 				},
 			};
 		}
@@ -135,8 +148,10 @@ export function broker(exchange: Venue, base: string): Broker {
 							volume: p.quantity,
 						})
 					).result.txid[0],
-				cancel: async (txid) =>
-					(await c.cancelOrder({ txid })).result.count === 1,
+				cancel: async (txid) => {
+					const { result } = await c.cancelOrder({ txid });
+					return result.count === 1 && (result.pending ? true : "closed");
+				},
 			};
 		}
 		case "htx": {
@@ -174,9 +189,13 @@ export function broker(exchange: Venue, base: string): Broker {
 							price: p.entry,
 						})
 					).orderId,
-				cancel: async (id) =>
-					(await c.cancelOrder({ symbol, orderId: numeric(id) })).orderId ===
-					numeric(id),
+				cancel: async (id) => {
+					const r = await c.cancelOrder({ symbol, orderId: numeric(id) });
+					return (
+						r.orderId === numeric(id) &&
+						(r.status === "CANCELED" ? "closed" : true)
+					);
+				},
 			};
 		}
 		case "bybit": {

@@ -100,3 +100,18 @@ test("concurrent session limits, daily and open reservations persist", async () 
 	for (let i = 0; i < 5; i++) await create()({ ...p, quantity: 0.1 });
 	await assert.rejects(create()(p), /Open/);
 });
+test("acknowledged but unconfirmed cancellation keeps the open-order reservation", async () => {
+	process.env.STOP_HUNT_STATE_DIR = join(root, "ack");
+	const send = createExecutor({ live: true });
+	const p = { ...plan, exchange: "bybit" };
+	const { orderId } = await send(p);
+	const result = await send({
+		exchange: p.exchange,
+		symbol: p.symbol,
+		cancelOrderId: orderId,
+		confirmLive: true,
+	});
+	assert.equal(result.state, "cancel_requested");
+	for (let i = 0; i < 4; i++) await send(p);
+	await assert.rejects(send(p), /Open/);
+});

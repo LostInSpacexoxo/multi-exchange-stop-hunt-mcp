@@ -21,8 +21,8 @@ function reserve(
 	session: string,
 	account: string,
 ) {
-	const day = new Date().toISOString().slice(0, 10);
 	db.exec("BEGIN IMMEDIATE");
+	const day = new Date().toISOString().slice(0, 10);
 	try {
 		const rows = db
 			.prepare(
@@ -114,9 +114,12 @@ export function createExecutor({
 					)
 					.get(p.exchange, p.symbol, account, id);
 				if (!row) throw new InputError("No matching owned open order");
-				if (!(await client.cancel(id))) throw Error();
-				db.prepare("UPDATE orders SET state='closed' WHERE id=?").run(row.id);
-				return { dryRun: false, cancelRequested: id };
+				const result = await client.cancel(id);
+				if (!result) throw Error();
+				// An acknowledgement alone does not establish that the order has left the book.
+				const state = result === "closed" ? "closed" : "cancel_requested";
+				db.prepare("UPDATE orders SET state=? WHERE id=?").run(state, row.id);
+				return { dryRun: false, cancelRequested: id, state };
 			}
 			const plan = await planReclaimOrder(order);
 			const id = reserve(db, plan, session, account);

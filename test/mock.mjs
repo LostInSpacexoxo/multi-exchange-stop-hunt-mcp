@@ -143,6 +143,7 @@ function respond(uri, body) {
 		record.attribution =
 			searchParams.get("newClientOrderId") || params.get("newClientOrderId");
 		return {
+			status: "CANCELED",
 			orderId: Number(
 				searchParams.get("orderId") || params.get("orderId") || orderId,
 			),
