@@ -100,5 +100,5 @@ test("cross-venue grouping, isolation and redaction", async () => {
 });
 test("CSV quotes fields and escapes spreadsheet formulas", () => {
 	for (const prefix of ["=", "+", "-", "@", "\t", "\r", "\n", "  ="])
-		assert.ok(toCSV([{ x: prefix + 'a,"b' }]).includes(`"'${prefix}a,""b"`));
+		assert.ok(toCSV([{ x: `${prefix}a,"b` }]).includes(`"'${prefix}a,""b"`));
 });

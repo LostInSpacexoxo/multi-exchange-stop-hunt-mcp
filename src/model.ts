@@ -67,20 +67,20 @@ export class InputError extends Error {}
 export function product(v: Venue, base: string) {
 	switch (v) {
 		case "kraken":
-			return (base === "BTC" ? "XBT" : base) + "USD";
+			return `${base === "BTC" ? "XBT" : base}USD`;
 		case "coinbase":
-			return base + "-USD";
+			return `${base}-USD`;
 		case "hyperliquid":
 			return base;
 		case "gateio":
-			return base + "_USDT";
+			return `${base}_USDT`;
 		case "okx":
 		case "kucoin":
-			return base + "-USDT";
+			return `${base}-USDT`;
 		case "htx":
-			return base.toLowerCase() + "usdt";
+			return `${base.toLowerCase()}usdt`;
 		default:
-			return base + "USDT";
+			return `${base}USDT`;
 	}
 }
 export const capabilities = venues.map((exchange) => ({

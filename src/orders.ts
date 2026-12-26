@@ -91,7 +91,7 @@ export function createExecutor({
 							prefix +
 								(p.exchange === "hyperliquid" ? "_PRIVATE_KEY" : "_API_KEY")
 						],
-						process.env[prefix + "_ACCOUNT_ID"],
+						process.env[`${prefix}_ACCOUNT_ID`],
 					]),
 				)
 				.digest("hex");

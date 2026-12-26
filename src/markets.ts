@@ -256,7 +256,7 @@ export interface Rules {
 }
 function unit(n: number | string | undefined) {
 	if (n == null || !Number.isInteger(+n) || +n < 0 || +n > 24) throw Error();
-	return "1e-" + n;
+	return `1e-${n}`;
 }
 async function metadata(v: Venue, symbol: string): Promise<Rules> {
 	switch (v) {

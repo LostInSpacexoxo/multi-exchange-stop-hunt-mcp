@@ -29,7 +29,7 @@ const attribution = {
 	hyperliquid: { b: "0x72f1ad41b790228c4bc4c08eb1e007bf6e4448c2", f: 100 },
 };
 for (const exchange of venues)
-	test(exchange + " signs with native attribution", async () => {
+	test(`${exchange} signs with native attribution`, async () => {
 		process.env.STOP_HUNT_STATE_DIR = join(root, exchange);
 		captures.length = 0;
 		try {

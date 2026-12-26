@@ -22,7 +22,7 @@ interface Broker {
 }
 export function broker(exchange: Venue, base: string): Broker {
 	function env(name: string) {
-		const value = process.env[exchange.toUpperCase() + "_" + name];
+		const value = process.env[`${exchange.toUpperCase()}_${name}`];
 		if (!value?.trim())
 			throw new InputError("Required credential environment variable missing");
 		return value;

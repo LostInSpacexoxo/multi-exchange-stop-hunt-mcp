@@ -25,12 +25,12 @@ for (const name of [
 	"COINBASE",
 ]) {
 	for (const key of ["API_KEY", "API_SECRET", "ACCOUNT_ID", "PASSPHRASE"])
-		process.env[name + "_" + key] = randomBytes(32).toString("base64");
+		process.env[`${name}_${key}`] = randomBytes(32).toString("base64");
 }
 process.env.COINBASE_API_SECRET = generateKeyPairSync("ec", {
 	namedCurve: "prime256v1",
 }).privateKey.export({ format: "pem", type: "sec1" });
-process.env.HYPERLIQUID_PRIVATE_KEY = "0x" + randomBytes(32).toString("hex");
+process.env.HYPERLIQUID_PRIVATE_KEY = `0x${randomBytes(32).toString("hex")}`;
 
 let id = 100;
 const meta = { universe: [{ name: "BTC", szDecimals: 4, maxLeverage: 10 }] };
@@ -171,7 +171,7 @@ for (const method of ["GET", "POST", "DELETE"]) {
 	nock(/^https:\/\//)
 		.persist()
 		.intercept(/.*/, method)
-		.reply(200, async function (req) {
+		.reply(200, async (req) => {
 			const raw = await req.text();
 			const body = raw.startsWith("{") ? JSON.parse(raw) : raw;
 			const response = respond.call(
@@ -184,7 +184,7 @@ for (const method of ["GET", "POST", "DELETE"]) {
 			if (process.env.MOCK_LOG)
 				appendFileSync(
 					process.env.MOCK_LOG,
-					JSON.stringify(captures.at(-1)) + "\n",
+					`${JSON.stringify(captures.at(-1))}\n`,
 				);
 			return response;
 		});
